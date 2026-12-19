@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.12.2](https://github.com/brazaoo4/helios/compare/v1.12.1...v1.12.2) (2026-12-19)
+
+
+### Bug Fixes
+
+* **deps:** migrate to mcp 2.4 and httpx2, resolve dependency CVEs ([0c191ff](https://github.com/brazaoo4/helios/commit/0c191ff9b9b34fef356bbf9b2eea833cef7a851a))
+* **deps:** migrate to mcp 2.4 and httpx2, resolve dependency CVEs ([4b901ef](https://github.com/brazaoo4/helios/commit/4b901ef3ab9a23d5f5bbe9099a84d3782a819b28))
+
 ## [1.12.1](https://github.com/brazaoo4/helios/compare/v1.12.0...v1.12.1) (2026-11-24)
 
 
