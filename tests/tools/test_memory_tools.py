@@ -433,7 +433,7 @@ def test_distill_memories_contradictions_action(monkeypatch):
 
         return MockResp()
 
-    with patch("httpx.Client.post", new=mock_post):
+    with patch("httpx2.Client.post", new=mock_post):
         out = distill_memories(scope="contra-app", action="contradictions")
         assert "Semantic Contradiction & Consolidation Audit" in out
         assert "Conflicting reverse proxy engines" in out

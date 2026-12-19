@@ -2,7 +2,7 @@
 Optional Gemini Semantic Search (Matryoshka RRF), Diff-Aware Drift Triage,
 and Contradiction Auditing.
 
-Zero extra pip dependencies: uses stdlib array/math/json and existing httpx.
+Zero extra pip dependencies: uses stdlib array/math/json and existing httpx2.
 All features gracefully degrade or remain disabled when HELIOS_GEMINI_API_KEY is unset.
 """
 
@@ -15,7 +15,7 @@ import sys
 from array import array
 from typing import Any
 
-import httpx
+import httpx2
 
 from src.config import get_gemini_api_key, get_semantic_search_enabled
 from src.db.connection import get_connection
@@ -82,7 +82,7 @@ def fetch_gemini_embedding(
         "outputDimensionality": EMBEDDING_DIMS,
     }
     try:
-        with httpx.Client(timeout=timeout) as client:
+        with httpx2.Client(timeout=timeout) as client:
             res = client.post(
                 url,
                 headers={"x-goog-api-key": api_key, "Content-Type": "application/json"},
@@ -294,7 +294,7 @@ def triage_webhook_drift_with_gemini(
     }
 
     try:
-        with httpx.Client(timeout=timeout) as client:
+        with httpx2.Client(timeout=timeout) as client:
             res = client.post(
                 url,
                 headers={"x-goog-api-key": api_key, "Content-Type": "application/json"},
@@ -389,7 +389,7 @@ def analyze_scope_contradictions(
         },
     }
 
-    with httpx.Client(timeout=timeout) as client:
+    with httpx2.Client(timeout=timeout) as client:
         res = client.post(
             url,
             headers={"x-goog-api-key": api_key, "Content-Type": "application/json"},

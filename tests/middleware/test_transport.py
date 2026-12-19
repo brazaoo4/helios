@@ -5,11 +5,11 @@ from mcp.server.sse import SseServerTransport
 from starlette.requests import Request
 from starlette.testclient import TestClient
 
-from src.server import app, hybrid_handler, mcp
+from src.server import app, hybrid_handler, transport_security
 
 
 def test_transport_security_allows_reverse_proxy_domain():
-    t = SseServerTransport("/messages", security_settings=mcp.settings.transport_security)
+    t = SseServerTransport("/messages", security_settings=transport_security)
     req = Request({"type": "http", "method": "GET", "headers": [(b"host", b"helios.example.com")]})
     res = anyio.run(t._security.validate_request, req, False)
     assert res is None

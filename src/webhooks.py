@@ -12,7 +12,7 @@ import socket
 import urllib.parse
 from typing import Any
 
-import httpx
+import httpx2
 
 from src.config import (
     get_git_api_url,
@@ -74,7 +74,7 @@ def get_headers(provider: str, token: str) -> dict[str, str]:
         }
 
 
-def _get_authenticated_user(client: httpx.Client, provider: str, api_url: str) -> str:
+def _get_authenticated_user(client: httpx2.Client, provider: str, api_url: str) -> str:
     """Fetch the authenticated username for ownership filtering."""
     provider.strip().lower()
     endpoint = f"{api_url}/user"
@@ -120,7 +120,7 @@ def match_helios_scope(repo_name: str, full_name: str, known_scopes: set[str]) -
 
 
 def fetch_candidate_repositories(
-    client: httpx.Client,
+    client: httpx2.Client,
     provider: str,
     api_url: str,
     target_owner: str,
@@ -277,7 +277,7 @@ def _verify_token_destination_allowed(
 
 
 def get_repo_hooks(
-    client: httpx.Client,
+    client: httpx2.Client,
     provider: str,
     api_url: str,
     owner: str,
@@ -338,7 +338,7 @@ def list_repo_webhooks(
     headers = get_headers(prov, auth_token)
     known_scopes = get_known_helios_scopes()
 
-    with httpx.Client(headers=headers, timeout=15.0) as client:
+    with httpx2.Client(headers=headers, timeout=15.0) as client:
         target_owner = (owner or get_git_owner() or _get_authenticated_user(client, prov, base_url)).strip()
         candidates = fetch_candidate_repositories(client, prov, base_url, target_owner, include_forks)
 
@@ -401,7 +401,7 @@ def enable_repo_webhooks(
     already_enabled: list[str] = []
     failed: list[dict[str, str]] = []
 
-    with httpx.Client(headers=headers, timeout=15.0) as client:
+    with httpx2.Client(headers=headers, timeout=15.0) as client:
         default_owner = None
         for repo_identifier in repos:
             clean_repo = repo_identifier.strip()
@@ -509,7 +509,7 @@ def disable_repo_webhooks(
     not_found: list[str] = []
     failed: list[dict[str, str]] = []
 
-    with httpx.Client(headers=headers, timeout=15.0) as client:
+    with httpx2.Client(headers=headers, timeout=15.0) as client:
         default_owner = None
         for repo_identifier in repos:
             clean_repo = repo_identifier.strip()
@@ -601,7 +601,7 @@ def fetch_commit_diff(
 
         headers = get_headers(prov, auth_token)
         clean_repo = repo_name.strip()
-        with httpx.Client(headers=headers, timeout=8.0) as client:
+        with httpx2.Client(headers=headers, timeout=8.0) as client:
             if "/" in clean_repo:
                 owner, name = clean_repo.split("/", 1)
             else:

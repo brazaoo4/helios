@@ -93,8 +93,8 @@ def configure_logging(stream: object | None = None) -> logging.Logger:
     helios_logger.addHandler(handler)
 
     if level >= logging.INFO:
-        logging.getLogger("httpx").setLevel(logging.WARNING)
-        logging.getLogger("httpcore").setLevel(logging.WARNING)
+        logging.getLogger("httpx2").setLevel(logging.WARNING)
+        logging.getLogger("httpcore2").setLevel(logging.WARNING)
 
     return helios_logger
 

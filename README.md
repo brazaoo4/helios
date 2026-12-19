@@ -374,7 +374,7 @@ flowchart TD
         PUB["Public Setup & Health<br/>(/setup, /setup.sh, /setup.ps1, /health)"]
     end
 
-    subgraph Core["Helios Core Engine (Starlette + FastMCP)"]
+    subgraph Core["Helios Core Engine (Starlette + MCP SDK)"]
         MCP["MCP Streamable HTTP & SSE<br/>(/mcp, /sse)"]
         AUDN["AUDN Write Gate<br/>(Word Limit & Slot Supersession)"]
         REVAL["Stale Drift Evaluator<br/>& Revalidation Gate"]
@@ -423,7 +423,7 @@ flowchart LR
 
 ## 🛠️ 5. MCP Tools Reference
 
-Helios exposes 11 FastMCP tools with strict Pydantic field descriptions, worker-thread offloading via `anyio.to_thread.run_sync`, and explicit `ToolAnnotations` (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`) meeting MCP Directory and OpenAI directory static safety standards:
+Helios exposes 11 MCP tools (via `MCPServer` from the official `mcp` 2.x SDK) with strict Pydantic field descriptions, native worker-thread offloading via `anyio.to_thread.run_sync`, and explicit `ToolAnnotations` (`read_only_hint`, `destructive_hint`, `idempotent_hint`, `open_world_hint`, serialized as camelCase) meeting MCP Directory and OpenAI directory static safety standards:
 
 | Tool | Key Parameters | Purpose |
 | :--- | :--- | :--- |
