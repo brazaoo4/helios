@@ -3,7 +3,7 @@
 import json
 from unittest.mock import patch
 
-import httpx
+import httpx2
 import pytest
 
 from src.db import get_connection, query_memories, upsert_memory
@@ -55,9 +55,9 @@ def test_hybrid_semantic_search_and_rrf(monkeypatch):
             vals = _basis_vec(1)
         else:
             vals = _basis_vec(2)
-        return httpx.Response(200, json={"embedding": {"values": vals}})
+        return httpx2.Response(200, json={"embedding": {"values": vals}})
 
-    with patch("httpx.Client.post", new=fake_post):
+    with patch("httpx2.Client.post", new=fake_post):
         m_proxy = upsert_memory(
             "mesh",
             "fact",
@@ -98,7 +98,7 @@ def test_gemini_error_fallbacks_and_contradictions_edge_cases(monkeypatch):
         "merge_candidates": [],
     }
 
-    with patch("httpx.Client.post", return_value=httpx.Response(500, text="Server error")):
+    with patch("httpx2.Client.post", return_value=httpx2.Response(500, text="Server error")):
         assert fetch_gemini_embedding("hello") is None
         assert triage_webhook_drift_with_gemini("diff", [{"id": 1, "content": "x"}], "abc") is None
         with pytest.raises(RuntimeError, match="HTTP 500"):
@@ -110,11 +110,11 @@ def test_gemini_error_fallbacks_and_contradictions_edge_cases(monkeypatch):
                 ],
             )
 
-    with patch("httpx.Client.post", side_effect=httpx.ConnectError("offline")):
+    with patch("httpx2.Client.post", side_effect=httpx2.ConnectError("offline")):
         assert fetch_gemini_embedding("hello") is None
         assert triage_webhook_drift_with_gemini("diff", [{"id": 1, "content": "x"}], "abc") is None
 
-    with patch("httpx.Client.post", return_value=httpx.Response(200, json={"embedding": {"values": [1.0]}})):
+    with patch("httpx2.Client.post", return_value=httpx2.Response(200, json={"embedding": {"values": [1.0]}})):
         assert fetch_gemini_embedding("bad-dim") is None
         assert fetch_gemini_embedding("   ") is None
 
@@ -122,10 +122,10 @@ def test_gemini_error_fallbacks_and_contradictions_edge_cases(monkeypatch):
 def test_fetch_commit_diff_providers(monkeypatch):
     monkeypatch.setenv("HELIOS_GIT_TOKEN", "git-pat-123")
 
-    def mock_handler(request: httpx.Request) -> httpx.Response:
+    def mock_handler(request: httpx2.Request) -> httpx2.Response:
         host = request.url.host
         if host == "api.github.com":
-            return httpx.Response(
+            return httpx2.Response(
                 200,
                 text=(
                     "diff --git a/README.md b/README.md\n+typo\n"
@@ -133,22 +133,22 @@ def test_fetch_commit_diff_providers(monkeypatch):
                 ),
             )
         if host == "gitlab.example.com":
-            return httpx.Response(
+            return httpx2.Response(
                 200,
                 json=[{"new_path": "compose.yaml", "old_path": "compose.yaml", "diff": "@@ -1 +1 @@\n+port"}],
             )
         if host == "git.internal.lan":
-            return httpx.Response(200, text="diff --git a/compose.yaml b/compose.yaml\n+ok\n")
-        return httpx.Response(404)
+            return httpx2.Response(200, text="diff --git a/compose.yaml b/compose.yaml\n+ok\n")
+        return httpx2.Response(404)
 
-    transport = httpx.MockTransport(mock_handler)
-    orig_client = httpx.Client
+    transport = httpx2.MockTransport(mock_handler)
+    orig_client = httpx2.Client
 
     def custom_client(*args, **kwargs):
         kwargs["transport"] = transport
         return orig_client(*args, **kwargs)
 
-    with patch("httpx.Client", side_effect=custom_client):
+    with patch("httpx2.Client", side_effect=custom_client):
         gh_diff = fetch_commit_diff(
             "braz/helios",
             "abc1234",
@@ -182,11 +182,11 @@ def test_fetch_commit_diff_providers(monkeypatch):
     assert fetch_commit_diff("braz/helios", "latest", provider="github") is None
     assert fetch_commit_diff("braz/helios", "abc1234", provider="forgejo", api_url="") is None
 
-    def fail_handler(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(404)
+    def fail_handler(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(404)
 
-    fail_transport = httpx.MockTransport(fail_handler)
-    with patch("httpx.Client", side_effect=lambda *a, **kw: orig_client(*a, **{**kw, "transport": fail_transport})):
+    fail_transport = httpx2.MockTransport(fail_handler)
+    with patch("httpx2.Client", side_effect=lambda *a, **kw: orig_client(*a, **{**kw, "transport": fail_transport})):
         assert fetch_commit_diff("braz/helios", "abc1234", provider="github") is None
         assert fetch_commit_diff("braz/helios", "abc1234", provider="gitlab", api_url="https://gitlab.example.com") is None
         assert fetch_commit_diff("braz/helios", "abc1234", provider="forgejo", api_url="https://git.internal.lan") is None
@@ -222,11 +222,11 @@ def test_analyze_scope_contradictions_sets_thinking_budget_and_timeout(monkeypat
     """Contradiction auditor bounds thinkingBudget=2048 and raises default HTTP timeout to >=45s."""
     monkeypatch.setenv("HELIOS_GEMINI_API_KEY", "fake-gemini-key")
     captured: dict = {}
-    orig_client = httpx.Client
+    orig_client = httpx2.Client
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         captured["json"] = json.loads(request.content.decode("utf-8"))
-        return httpx.Response(
+        return httpx2.Response(
             200,
             json={
                 "candidates": [
@@ -241,14 +241,14 @@ def test_analyze_scope_contradictions_sets_thinking_budget_and_timeout(monkeypat
             },
         )
 
-    transport = httpx.MockTransport(handler)
+    transport = httpx2.MockTransport(handler)
 
     def custom_client(*args, **kwargs):
         captured["timeout"] = kwargs.get("timeout")
         kwargs["transport"] = transport
         return orig_client(*args, **kwargs)
 
-    with patch("src.semantic.httpx.Client", side_effect=custom_client):
+    with patch("src.semantic.httpx2.Client", side_effect=custom_client):
         result = analyze_scope_contradictions(
             "demo",
             [
@@ -277,12 +277,12 @@ def test_semantic_zero_norm_and_triage_fail_open_guards(monkeypatch):
     assert triage_webhook_drift_with_gemini("", [{"id": 1}], "abc") is None
     assert triage_webhook_drift_with_gemini("diff", [], "abc") is None
 
-    orig_client = httpx.Client
-    bad_transport = httpx.MockTransport(
-        lambda req: httpx.Response(
+    orig_client = httpx2.Client
+    bad_transport = httpx2.MockTransport(
+        lambda req: httpx2.Response(
             200,
             json={"candidates": [{"content": {"parts": [{"text": json.dumps({"not_decisions": []})}]}}]},
         )
     )
-    with patch("src.semantic.httpx.Client", side_effect=lambda *a, **kw: orig_client(*a, **{**kw, "transport": bad_transport})):
+    with patch("src.semantic.httpx2.Client", side_effect=lambda *a, **kw: orig_client(*a, **{**kw, "transport": bad_transport})):
         assert triage_webhook_drift_with_gemini("diff", [{"id": 1, "content": "x"}], "abc") is None

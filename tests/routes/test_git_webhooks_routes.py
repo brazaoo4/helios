@@ -189,7 +189,7 @@ def test_webhook_signature_helpers():
 def test_webhook_gemini_diff_triage_keeps_unchanged_active_and_flags_contradicted(monkeypatch):
     from unittest.mock import patch
 
-    import httpx
+    import httpx2
 
     monkeypatch.setenv("HELIOS_WEBHOOK_SECRET", "triage-hook-secret")
     monkeypatch.setenv("HELIOS_GIT_PROVIDER", "forgejo")
@@ -214,8 +214,8 @@ def test_webhook_gemini_diff_triage_keeps_unchanged_active_and_flags_contradicte
     monkeypatch.setenv("HELIOS_GEMINI_API_KEY", "fake-gemini-key")
     sample_diff = "diff --git a/compose.yaml b/compose.yaml\n-      - 8000:8000\n+      - 8080:8000\n"
 
-    def gemini_handler(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(
+    def gemini_handler(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(
             200,
             json={
                 "candidates": [
@@ -247,8 +247,8 @@ def test_webhook_gemini_diff_triage_keeps_unchanged_active_and_flags_contradicte
             },
         )
 
-    transport = httpx.MockTransport(gemini_handler)
-    orig_client = httpx.Client
+    transport = httpx2.MockTransport(gemini_handler)
+    orig_client = httpx2.Client
 
     def semantic_client(*args, **kwargs):
         kwargs["transport"] = transport
@@ -264,7 +264,7 @@ def test_webhook_gemini_diff_triage_keeps_unchanged_active_and_flags_contradicte
 
     with (
         patch("src.webhooks.fetch_commit_diff", return_value=sample_diff),
-        patch("src.semantic.httpx.Client", side_effect=semantic_client),
+        patch("src.semantic.httpx2.Client", side_effect=semantic_client),
         TestClient(app) as client,
     ):
         res = client.post(

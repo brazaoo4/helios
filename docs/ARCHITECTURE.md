@@ -63,9 +63,9 @@ src/
 │   ├── exports.py         # GET /export/markdown, GET /export/bundle (tar.gz download)
 │   └── git_webhooks.py    # POST /webhook/git, POST /webhook/forgejo (universal Git push ingress)
 │
-└── tools/                 # FastMCP Tools (11 tools with explicit ToolAnnotations)
+└── tools/                 # MCP Tools (11 tools with explicit ToolAnnotations)
     ├── __init__.py        # Tool package exports & registration confirmation
-    ├── base.py            # FastMCP singleton, instructions, sync thread-offloading monkeypatch
+    ├── base.py            # MCPServer singleton, instructions, transport security
     ├── memory.py          # recall_memories, save_memory, deprecate_memory, revalidate_memories, recall_history, distill_memories
     ├── config.py          # manage_server_config, manage_scope_alias
     └── admin.py           # get_client_setup_bundle, export_bundle, manage_git_webhooks
@@ -78,8 +78,8 @@ src/
 | **`src/server.py`** | **Composition Root**: Assembles Starlette routes, registers ASGI middleware, initializes lifespan, and preserves public API backward compatibility via `__all__`. |
 | **`src/middleware/auth.py`** | **Zero-Trust Security**: Pure ASGI middleware enforcing constant-time token verification (`Authorization: Bearer` or `?token=`), strict browser `Origin` allowlisting (`403` on untrusted origins), and streaming 1MB payload caps (`413` including chunked POSTs) across `/mcp`, `/sse`, `/messages`, and `/export/*`. |
 | **`src/security_gate.py`** | **AUDN Secret Firewall & Envelope Hardening**: Blocks high-signal API keys/tokens, credentialed URIs, and reserved Helios markers (`<!-- HELIOS:`, `<helios_memories>`) on write, while redacting sensitive tokens from error strings; tools wrap recalled records in `<helios_memories trust="data-only">`. |
-| **`src/middleware/transport.py`** | **Protocol Multiplexing**: Dispatches `/sse` and `/mcp` requests to FastMCP's Streamable HTTP session manager or Server-Sent Events transport, gracefully falling back to standard SSE when stale session IDs are presented. |
-| **`src/middleware/lifespan.py`** | **Lifecycle Management**: Runs on server boot to initialize SQLite WAL, ingest declarative `seed.yaml` / `seed.json` files, run auto-seeding if enabled, and initialize FastMCP's background session runner. |
+| **`src/middleware/transport.py`** | **Protocol Multiplexing**: Dispatches `/sse` and `/mcp` requests to `MCPServer`'s Streamable HTTP session manager or Server-Sent Events transport, gracefully falling back to standard SSE when stale session IDs are presented. |
+| **`src/middleware/lifespan.py`** | **Lifecycle Management**: Runs on server boot to initialize SQLite WAL, ingest declarative `seed.yaml` / `seed.json` files, run auto-seeding if enabled, and initialize `MCPServer`'s background session runner. |
 | **`src/routes/`** | **HTTP Ingress**: REST route handlers exposing health checks, automated onboarding runbooks, Markdown export catalogs, snapshot downloads, and multi-provider Git push webhooks. |
 | **`src/tools/`** | **MCP Tool Interfaces**: Declares the 11 MCP tools exposed to AI agents, with strict Pydantic schemas, explicit `ToolAnnotations`, and automatic worker-thread execution offloading. |
 | **`src/config.py`** | **Configuration Resolution**: Layered settings manager resolving runtime variables across SQLite `runtime_settings`, host environment variables, and built-in safe defaults. |
@@ -132,34 +132,14 @@ flowchart TD
 
 ---
 
-## 4. FastMCP Integration & Thread Offloading
+## 4. MCP Server Integration & Thread Offloading
 
-FastMCP tools in Python are executed on the main event loop by default. If a tool executes synchronous SQLite queries or disk I/O, it would block Starlette from responding to concurrent SSE connections or HTTP requests.
+Helios uses the official `mcp` 2.x SDK (`MCPServer` from `mcp.server.mcpserver`), configured in [`src/tools/base.py`](file:///home/braz/projects/helios/src/tools/base.py) with explicit `TransportSecuritySettings(enable_dns_rebinding_protection=False)` passed to both `streamable_http_app()` and `sse_app()`.
 
-Helios solves this by intercepting FastMCP tool execution at the framework level in [`src/tools/base.py`](file:///home/braz/projects/helios/src/tools/base.py):
-
-```python
-# Encapsulated in src/tools/base.py
-if FuncMetadata is not None and not getattr(FuncMetadata, "_helios_offloaded", False):
-    _orig_call_fn = FuncMetadata.call_fn_with_arg_validation
-
-    async def _offloaded_call_fn(self, fn, fn_is_async, args_to_validate, args_to_pass_directly):
-        arguments_pre_parsed = self.pre_parse_json(args_to_validate)
-        arguments_parsed_model = self.arg_model.model_validate(arguments_pre_parsed)
-        arguments_parsed_dict = arguments_parsed_model.model_dump_one_level()
-        arguments_parsed_dict |= args_to_pass_directly or {}
-
-        if fn_is_async:
-            return await fn(**arguments_parsed_dict)
-        else:
-            return await anyio.to_thread.run_sync(functools.partial(fn, **arguments_parsed_dict))
-
-    FuncMetadata.call_fn_with_arg_validation = _offloaded_call_fn
-    FuncMetadata._helios_offloaded = True
-```
+In `mcp` 2.x, `FuncMetadata.call_fn` natively executes synchronous tool functions on an AnyIO worker thread via `anyio.to_thread.run_sync`, avoiding event-loop blocking without framework monkeypatching.
 
 ### Architectural Benefits:
-1. **Preserves Tool Annotations**: Tool metadata, Pydantic field schemas, parameter descriptions, and `ToolAnnotations` (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`) are 100% preserved.
+1. **Preserves Tool Annotations**: Tool metadata, Pydantic field schemas, parameter descriptions, and `ToolAnnotations` (`read_only_hint`, `destructive_hint`, `idempotent_hint`, `open_world_hint`, serialized as camelCase on the wire) are 100% preserved.
 2. **Synchronous Direct Invocability**: Tools remain standard synchronous Python functions that can be tested in unit tests without requiring `asyncio.run()`.
 3. **Zero Starlette Event Loop Lag**: All database queries and disk operations execute on AnyIO worker threads.
 
@@ -220,7 +200,7 @@ tests/
 │   ├── test_exports_routes.py      # /export/markdown and /export/bundle tar.gz tests
 │   └── test_git_webhooks_routes.py # Multi-provider Git signature & drift detection tests
 ├── tools/
-│   ├── test_tool_registry.py       # FastMCP schema, ToolAnnotations, and async worker offloading tests
+│   ├── test_tool_registry.py       # MCPServer schema, ToolAnnotations, and async worker offloading tests
 │   ├── test_memory_tools.py        # AUDN lifecycle, drift, word budget, and hit tracking tests
 │   ├── test_config_tools.py        # Day-2 live server configuration & scope alias tests
 │   └── test_admin_tools.py         # Snapshot archive & operational tool tests

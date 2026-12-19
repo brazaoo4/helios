@@ -1,4 +1,4 @@
-"""FastMCP tool implementations and registration package."""
+"""MCP tool implementations and registration package."""
 
 from src.tools.admin import (
     export_bundle,
@@ -7,8 +7,7 @@ from src.tools.admin import (
 )
 from src.tools.base import (
     HELIOS_INSTRUCTIONS,
-    FastMCP,
-    FuncMetadata,
+    MCPServer,
     ToolAnnotations,
     TransportSecuritySettings,
     mcp,
@@ -31,8 +30,7 @@ from src.tools.memory import (
 
 __all__ = [
     "COLD_START_ONBOARDING_NOTICE",
-    "FastMCP",
-    "FuncMetadata",
+    "MCPServer",
     "HELIOS_INSTRUCTIONS",
     "ToolAnnotations",
     "TransportSecuritySettings",

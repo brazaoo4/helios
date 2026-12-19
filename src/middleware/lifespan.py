@@ -12,7 +12,7 @@ from src.db import close_all_connections, get_connection, get_db_path, init_db
 from src.exporter import sync_markdown_exports
 from src.logging_config import configure_logging
 from src.seed import ingest_declarative_seed_files, seed_if_empty
-from src.tools import mcp
+from src.tools import mcp, transport_security
 
 logger = logging.getLogger("helios.lifespan")
 
@@ -40,10 +40,11 @@ async def lifespan(app: Starlette) -> AsyncGenerator[None, None]:
         "enabled" if get_semantic_search_enabled() else "disabled",
     )
 
-    if hasattr(mcp, "_session_manager") and mcp._session_manager is not None:
-        if getattr(mcp._session_manager, "_has_started", False):
-            mcp._session_manager = None
-            _ = mcp.streamable_http_app()
+    lowlevel = getattr(mcp, "_lowlevel_server", None)
+    if lowlevel is not None and getattr(lowlevel, "_session_manager", None) is not None:
+        if getattr(lowlevel._session_manager, "_has_started", False):
+            lowlevel._session_manager = None
+            _ = mcp.streamable_http_app(transport_security=transport_security)
     try:
         if hasattr(mcp, "session_manager") and mcp.session_manager:
             async with mcp.session_manager.run():
